@@ -1,0 +1,190 @@
+{
+  "trace_name": "coopfinance-modernization-swarm-prs-1-to-5",
+  "repository": "blawu-fr/coopfinance-modernization-swarm",
+  "commit_refs": [
+    "89fd9c0",
+    "ebed6b5",
+    "bf8f34a",
+    "a1d7d57",
+    "80bef6d",
+    "ab17a16",
+    "590c375",
+    "39d615b",
+    "e8c9041",
+    "438882f"
+  ],
+  "responses": {
+    "architect": [
+      {
+        "target_stack": [
+          "FastAPI",
+          "SQLAlchemy 2.0",
+          "Pydantic v2",
+          "PyJWT",
+          "Werkzeug PBKDF2",
+          "APScheduler",
+          "React 19",
+          "TypeScript (strict)",
+          "Vite",
+          "Vanilla CSS"
+        ],
+        "phases": [
+          "PR #1 (89fd9c0 / merge 74812f5, v0.1.0-legacy): Import sanitized legacy Flask + raw MySQL baseline (34 files).",
+          "PR #2 (ebed6b5 / merge 159885f): [Architect-Agent] Author docs/LEGACY_AUDIT.md and docs/MIGRATION_PLAN.md.",
+          "PR #3 (bf8f34a / merge 436d87d): [Test-Writer-Agent] Build tests/legacy/ characterization & strict xfail proofs (22 passed, 5 xfailed).",
+          "PR #4 (a1d7d57 -> 80bef6d -> ab17a16 / merge bbd82e9): FastAPI + SQLAlchemy 2.0 backend migration with adversarial review loop.",
+          "PR #5 (590c375 -> 39d615b -> e8c9041 -> 438882f / merge 409f0d0): Archive legacy_flask/ and build React 19 + TS SPA with review loop.",
+          "PR #6 (06-autonomous-swarm-orchestrator): Standalone swarm/ orchestrator, CI workflow, run_dev.sh, and portfolio docs."
+        ],
+        "defects": [
+          {
+            "id": "SEC-01",
+            "category": "Security",
+            "severity": "critical",
+            "summary": "String-formatted SQL injection (.format()) across 11 DAO queries (CWE-89).",
+            "locations": [
+              "legacy_flask/models/ModelUser.py:11,29,44,75,86",
+              "legacy_flask/models/ModelAhorro.py:9,26",
+              "legacy_flask/models/ModelAportacion.py:8,23",
+              "legacy_flask/models/ModelPrestamo.py:11,27"
+            ],
+            "remediation": "Replace all raw SQL string formatting with SQLAlchemy 2.0 parameterized ORM statements."
+          },
+          {
+            "id": "SEC-02",
+            "category": "Security",
+            "severity": "critical",
+            "summary": "Destructive GET /admin/delete/<int:id> plus csrf.init_app(app) and error handlers trapped inside if __name__ == '__main__'.",
+            "locations": [
+              "legacy_flask/app.py:223-232",
+              "legacy_flask/app.py:370-374",
+              "legacy_flask/templates/admin.html:48-50"
+            ],
+            "remediation": "Use stateless Bearer JWT auth and strict DELETE /api/v1/admin/users/{user_id} with confirmation modal."
+          },
+          {
+            "id": "SEC-03",
+            "category": "Security / Integrity",
+            "severity": "high",
+            "summary": "User.password mutated into boolean in ModelUser.login and id_rol omitted in ModelUser.get_all_users.",
+            "locations": [
+              "legacy_flask/models/ModelUser.py:15,56-61",
+              "legacy_flask/app.py:75"
+            ],
+            "remediation": "Separate password verification from entity attributes and always project explicit id_rol in schemas."
+          },
+          {
+            "id": "BUG-01",
+            "category": "Correctness",
+            "severity": "critical",
+            "summary": "Broken loan installment formula cancels plazo ($144,000 or $1,440 vs $1,066.19) and timedelta(days=31) drifts dates.",
+            "locations": [
+              "legacy_flask/models/ModelPrestamo.py:62,70"
+            ],
+            "remediation": "Implement French cooperative monthly amortization with Decimal rounding and calendar-month clamping."
+          },
+          {
+            "id": "BUG-02",
+            "category": "Operational",
+            "severity": "high",
+            "summary": "APScheduler reminder bootstrap placed after blocking app.run() (unreachable code).",
+            "locations": [
+              "legacy_flask/app.py:377-380",
+              "legacy_flask/models/ModelSendEmail.py:34-38"
+            ],
+            "remediation": "Start scheduler inside FastAPI lifespan hook and expose authenticated admin reminder endpoints."
+          },
+          {
+            "id": "BUG-03",
+            "category": "Data Integrity / Startup",
+            "severity": "high",
+            "summary": "Non-atomic multi-table loan writes and unconditional import-time crash on missing config.py.",
+            "locations": [
+              "legacy_flask/models/ModelPrestamo.py:42-52,72",
+              "legacy_flask/app.py:9,28",
+              "legacy_flask/config_template.py:22-24"
+            ],
+            "remediation": "Persist loan, installments, and deposit atomically in one transaction; use pydantic-settings env defaults."
+          },
+          {
+            "id": "UX-01",
+            "category": "Accessibility",
+            "severity": "high",
+            "summary": "Severe WCAG 2.1 contrast failure (1.30:1): white text on #f0e70d yellow tabs and admin buttons.",
+            "locations": [
+              "legacy_flask/static/css/finanzas.css:109-112",
+              "legacy_flask/static/css/admin.css:85-88"
+            ],
+            "remediation": "Apply Cooperative Ledger Vanilla CSS tokens guaranteeing >= 6.40:1 contrast across all pairs."
+          }
+        ],
+        "notes": "Audit grounded in PR #2 commit ebed6b5: 15 routes, 5 DAOs, 7 primary defects, 15 secondary findings, and 19/19 WCAG ratios verified."
+      }
+    ],
+    "test_writer": [
+      {
+        "test_plan": [
+          "PR #3 (bf8f34a) tests/legacy/: 22 characterization tests passing + 5 strict xfail proofs for SEC-01, SEC-02, SEC-03, BUG-01a, BUG-01b.",
+          "PR #4 (80bef6d) tests/backend/test_auth_api.py: registration 201, duplicate email 409, uniform 401 login error, Bearer /auth/me.",
+          "PR #4 (80bef6d) tests/backend/test_finances_api.py: savings, contributions, loan schedule, and computed fecha_siguiente_pago >= today.",
+          "PR #4 (80bef6d) tests/backend/test_admin_and_loans_api.py: French amortization ($1,066.19), calendar-month clamping, atomic rollback, self-delete 400 guard, reminder endpoints.",
+          "PR #4 (80bef6d) tests/backend/test_security_regressions.py: SQLi payloads rejected cleanly, DELETE HTTP verb enforced, zero password leakage.",
+          "PR #5 (e8c9041) frontend/src/__tests__/App.test.tsx: login/register validation, ARIA tab switching, AdminRoute RBAC redirect, and live French loan preview."
+        ]
+      }
+    ],
+    "refactor": [
+      {
+        "summary": "Attempt 1: Initial FastAPI + SQLAlchemy 2.0 backend port (a1d7d57) and legacy archival + React 19 + TypeScript SPA (590c375, 39d615b).",
+        "commit_sha": "a1d7d57,39d615b",
+        "diff_excerpt": "--- a/backend/app/services/loan_service.py\n+++ b/backend/app/services/loan_service.py\n@@ -17,6 +17,7 @@\n def calculate_installment_amount(monto: float, tasa_interes: float, plazo: int) -> Decimal:\n-    \"\"\"Compute installment payment using the legacy 1:1 port formula.\"\"\"\n+    monto_cuota = (float(monto) * (float(tasa_interes) / 100.0) * plazo) / plazo\n+    return _to_money(monto_cuota)\n@@ -34,3 +35,3 @@\n-        fecha_pago = fecha_pago + timedelta(days=31)\n--- a/backend/app/routers/auth.py\n+++ b/backend/app/routers/auth.py\n@@ -31,1 +31,1 @@\n+    db.commit()  # missing duplicate email 409 check\n--- a/backend/app/routers/admin.py\n+++ b/backend/app/routers/admin.py\n@@ -143,1 +143,1 @@\n+    _current_admin: AdminUser,  # missing self-delete guard\n--- a/frontend/src/components/RouteGuards.tsx\n+++ b/frontend/src/components/RouteGuards.tsx\n@@ -45,1 +45,1 @@\n+  return <>{children}</>; // missing id_rol !== 1 redirect\n--- a/frontend/src/utils/amortization.ts\n+++ b/frontend/src/utils/amortization.ts\n@@ -31,1 +31,1 @@\n+  return Math.round((monto / plazo) * 100) / 100; // omits interest"
+      },
+      {
+        "summary": "Attempt 2: Resolved all 5 reviewer inline defects across backend (ab17a16: French amortization + calendar-month clamping, duplicate email 409, self-delete 400 guard) and frontend (438882f: AdminRoute RBAC redirect + French preview).",
+        "commit_sha": "ab17a16,438882f",
+        "diff_excerpt": "--- a/backend/app/services/loan_service.py\n+++ b/backend/app/services/loan_service.py\n+def _add_months(anchor: date, months: int) -> date:\n+    month_index = anchor.month - 1 + months\n+    year = anchor.year + month_index // 12\n+    month = month_index % 12 + 1\n+    last_day = calendar.monthrange(year, month)[1]\n+    return date(year, month, min(anchor.day, last_day))\n+def calculate_installment_amount(monto: float, tasa_interes: float, plazo: int) -> Decimal:\n+    monthly_rate = (apr / Decimal(100)) / Decimal(12)\n+    factor = (Decimal(1) + monthly_rate) ** plazo\n+    payment = principal * (monthly_rate * factor) / (factor - Decimal(1))\n+    return _to_money(payment)\n--- a/backend/app/routers/auth.py\n+++ b/backend/app/routers/auth.py\n+    if existing is not None:\n+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=\"El correo electrónico ya está registrado.\")\n--- a/backend/app/routers/admin.py\n+++ b/backend/app/routers/admin.py\n+    if user_id == current_admin.usuario_id:\n+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=\"No puedes eliminar tu propia cuenta de administrador.\")\n--- a/frontend/src/components/RouteGuards.tsx\n+++ b/frontend/src/components/RouteGuards.tsx\n+  if (user.id_rol !== 1) {\n+    return <Navigate to=\"/finanzas\" replace />;\n+  }\n--- a/frontend/src/utils/amortization.ts\n+++ b/frontend/src/utils/amortization.ts\n+  const monthlyRate = tasaInteresApr / 100 / 12;\n+  const factor = (1 + monthlyRate) ** plazo;\n+  const payment = (monto * (monthlyRate * factor)) / (factor - 1);\n+  return Math.round((payment + Number.EPSILON) * 100) / 100;"
+      }
+    ],
+    "reviewer": [
+      {
+        "approved": false,
+        "summary": "CHANGES REQUESTED: Backend suite (80bef6d) failed 6/35 tests and Frontend suite (e8c9041) failed 3/6 tests across BUG-01, duplicate-email 409, self-delete guard, and AdminRoute RBAC.",
+        "blocking_issues": [
+          "PR #4 backend (80bef6d): 6 failed, 29 passed — broken loan formula, timedelta(days=31) drift, missing 409 Conflict on duplicate email, and missing 400 self-delete guard.",
+          "PR #5 frontend (e8c9041): 3 failed | 3 passed — AdminRoute allows non-admin members and loan preview omits APR interest."
+        ],
+        "inline_comments": [
+          "backend/app/services/loan_service.py:23 — Replace legacy formula with French cooperative monthly amortization and calendar-month stepping (_add_months).",
+          "backend/app/routers/auth.py:32 — Check for existing email and catch IntegrityError to return HTTP 409 Conflict (apply same guard in admin.py create_user).",
+          "backend/app/routers/admin.py:143 — Reject user_id == current_admin.usuario_id with HTTP 400 Bad Request.",
+          "frontend/src/components/RouteGuards.tsx:45 — Redirect authenticated non-admin users (user.id_rol !== 1) to /finanzas.",
+          "frontend/src/utils/amortization.ts:31 — Apply French monthly amortization formula instead of monto / plazo."
+        ],
+        "test_result": {
+          "command": "pytest (80bef6d) && vitest (e8c9041)",
+          "exit_code": 1,
+          "passed": false,
+          "output_tail": "PR #4 backend: 6 failed, 29 passed | PR #5 frontend: 3 failed | 3 passed (6)",
+          "duration_seconds": 3.42
+        }
+      },
+      {
+        "approved": true,
+        "summary": "APPROVED: Attempt 2 resolved all 5 inline review defects. Backend (ab17a16): 57 passed, 5 xfailed. Frontend (438882f): 6 passed (6). Zero static SQLi or destructive GET regressions.",
+        "blocking_issues": [],
+        "inline_comments": [
+          "Verified French monthly amortization ($1,066.19) and residual-adjusted schedule clamping in both backend and frontend.",
+          "Verified HTTP 409 duplicate-email handling and HTTP 400 admin self-delete guard.",
+          "Verified AdminRoute redirects non-admin socios to /finanzas."
+        ],
+        "test_result": {
+          "command": "pytest (ab17a16) && vitest (438882f)",
+          "exit_code": 0,
+          "passed": true,
+          "output_tail": "PR #4 backend: 57 passed, 5 xfailed | PR #5 frontend: 6 passed (6)",
+          "duration_seconds": 2.91
+        }
+      }
+    ]
+  }
+}
