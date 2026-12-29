@@ -28,5 +28,12 @@ export function calculateMonthlyInstallment(
     return 0;
   }
 
-  return Math.round((monto / plazo) * 100) / 100;
+  if (tasaInteresApr === 0) {
+    return Math.round((monto / plazo) * 100) / 100;
+  }
+
+  const monthlyRate = tasaInteresApr / 100 / 12;
+  const factor = (1 + monthlyRate) ** plazo;
+  const payment = (monto * (monthlyRate * factor)) / (factor - 1);
+  return Math.round((payment + Number.EPSILON) * 100) / 100;
 }

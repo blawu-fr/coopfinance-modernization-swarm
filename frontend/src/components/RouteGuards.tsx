@@ -42,5 +42,9 @@ export function AdminRoute({ children }: RouteGuardProps) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  if (user.id_rol !== 1) {
+    return <Navigate to="/finanzas" replace />;
+  }
+
   return <>{children}</>;
 }
