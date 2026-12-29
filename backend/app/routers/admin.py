@@ -72,8 +72,18 @@ def create_user(
     db: DbSession,
 ) -> Usuario:
     """Create a new member or administrator account."""
+    normalized_email = payload.email.strip().lower()
+    existing = db.execute(
+        select(Usuario).where(Usuario.email == normalized_email)
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El correo electrónico ya está registrado.",
+        )
+
     user = Usuario(
-        email=payload.email.strip().lower(),
+        email=normalized_email,
         contrasena=hash_password(payload.password),
         id_rol=payload.id_rol,
         nombre=payload.nombre,
@@ -82,7 +92,14 @@ def create_user(
         telefono=payload.telefono,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El correo electrónico ya está registrado.",
+        ) from exc
     db.refresh(user)
     return user
 
@@ -140,10 +157,16 @@ def update_user(
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_user(
     user_id: int,
-    _current_admin: AdminUser,
+    current_admin: AdminUser,
     db: DbSession,
 ) -> Response:
     """Delete a user account and cascade-remove linked financial records."""
+    if user_id == current_admin.usuario_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No puedes eliminar tu propia cuenta de administrador.",
+        )
+
     user = db.get(Usuario, user_id)
     if user is None:
         raise HTTPException(

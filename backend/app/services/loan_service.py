@@ -1,6 +1,7 @@
 """Loan origination and installment schedule generation services."""
 
-from datetime import date, timedelta
+import calendar
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select
@@ -14,14 +15,30 @@ def _to_money(value: float | Decimal) -> Decimal:
     return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+def _add_months(anchor: date, months: int) -> date:
+    """Advance anchor by exact calendar months, clamping to the target month's last day."""
+    month_index = anchor.month - 1 + months
+    year = anchor.year + month_index // 12
+    month = month_index % 12 + 1
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, min(anchor.day, last_day))
+
+
 def calculate_installment_amount(
     monto: float,
     tasa_interes: float,
     plazo: int,
 ) -> Decimal:
-    """Compute installment payment using the legacy 1:1 port formula."""
-    monto_cuota = (float(monto) * (float(tasa_interes) / 100.0) * plazo) / plazo
-    return _to_money(monto_cuota)
+    """Compute constant monthly payment via French amortization (APR in percent)."""
+    principal = Decimal(str(monto))
+    apr = Decimal(str(tasa_interes))
+    if apr == 0:
+        return _to_money(principal / Decimal(plazo))
+
+    monthly_rate = (apr / Decimal(100)) / Decimal(12)
+    factor = (Decimal(1) + monthly_rate) ** plazo
+    payment = principal * (monthly_rate * factor) / (factor - Decimal(1))
+    return _to_money(payment)
 
 
 def generate_schedule(
@@ -30,13 +47,25 @@ def generate_schedule(
     plazo: int,
     fecha_pago_prestamo: date,
 ) -> list[tuple[int, date, Decimal]]:
-    """Build installment schedule rows advancing 31 days per period (legacy port)."""
+    """Build installment schedule with calendar-month stepping and final residual adjustment."""
+    principal = _to_money(monto)
+    apr = Decimal(str(tasa_interes))
+    monthly_rate = Decimal(0) if apr == 0 else (apr / Decimal(100)) / Decimal(12)
     monto_cuota = calculate_installment_amount(monto, tasa_interes, plazo)
+
     schedule: list[tuple[int, date, Decimal]] = []
-    fecha_pago = fecha_pago_prestamo
+    remaining_balance = principal
     for numero_cuota in range(1, plazo + 1):
-        schedule.append((numero_cuota, fecha_pago, monto_cuota))
-        fecha_pago = fecha_pago + timedelta(days=31)
+        fecha_pago = _add_months(fecha_pago_prestamo, numero_cuota - 1)
+        interest = _to_money(remaining_balance * monthly_rate)
+        if numero_cuota < plazo:
+            principal_component = monto_cuota - interest
+            remaining_balance -= principal_component
+            cuota_amount = monto_cuota
+        else:
+            cuota_amount = _to_money(remaining_balance + interest)
+            remaining_balance = Decimal("0.00")
+        schedule.append((numero_cuota, fecha_pago, cuota_amount))
     return schedule
 
 

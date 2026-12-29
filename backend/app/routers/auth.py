@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from backend.app.auth import (
     CurrentUser,
@@ -19,8 +20,18 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: DbSession) -> Usuario:
     """Register a new cooperative member account with role 0."""
+    normalized_email = payload.email.strip().lower()
+    existing = db.execute(
+        select(Usuario).where(Usuario.email == normalized_email)
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El correo electrónico ya está registrado.",
+        )
+
     user = Usuario(
-        email=payload.email.strip().lower(),
+        email=normalized_email,
         contrasena=hash_password(payload.password),
         id_rol=0,
         nombre=payload.nombre,
@@ -29,7 +40,14 @@ def register(payload: RegisterRequest, db: DbSession) -> Usuario:
         telefono=payload.telefono,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El correo electrónico ya está registrado.",
+        ) from exc
     db.refresh(user)
     return user
 
