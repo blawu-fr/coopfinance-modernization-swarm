@@ -1,0 +1,1 @@
+"""CoopFinance modernized backend package."""
