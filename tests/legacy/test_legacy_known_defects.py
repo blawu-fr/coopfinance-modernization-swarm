@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pytest
-
 from models.entities.User import User
 from models.ModelPrestamo import ModelPrestamo
 from models.ModelUser import ModelUser
+
 from tests.legacy.conftest import (
     ADMIN_EMAIL,
     ADMIN_PASSWORD,
