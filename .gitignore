@@ -13,7 +13,8 @@ htmlcov/
 # Local secrets & legacy config
 .env
 .env.*
-config.py
+/config.py
+/legacy_flask/config.py
 
 # Databases
 *.db
